@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Image to Video Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#0B0F17',
+                            800: '#111827',
+                            700: '#1F2937',
+                            600: '#374151'
+                        },
+                        brand: {
+                            purple: '#6366F1',
+                            pink: '#EC4899',
+                            cyan: '#06B6D4'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #080C14;
+            color: #F3F4F6;
+        }
+        /* Glassmorphism Styles */
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .glass-card {
+            background: rgba(31, 41, 55, 0.5);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B0F17;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4B5563;
+        }
+        /* Canvas & Video styling */
+        canvas {
+            display: none;
+        }
+        /* Glow animation */
+        .glow-effect {
+            box-shadow: 0 0 25px -5px rgba(99, 102, 241, 0.4);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-brand-purple selection:text-white">
+
+    <!-- Header Navigation -->
+    <header class="w-full border-b border-white/10 glass-panel sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-purple via-brand-pink to-brand-cyan flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                    <i class="fa-solid font-bold fa-clapperboard text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold bg-clip-text text-transparent bg-gradient-to-r from-white via-gray-200 to-gray-400">AnimateMotion AI</h1>
+                    <p class="text-[10px] text-gray-400 tracking-wider font-medium uppercase">Image-to-Video Generator</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-3 text-xs">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span> Ready to Render
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- Controls Column (Left) -->
+        <section class="lg:col-span-5 space-y-6">
+            <div class="glass-panel rounded-2xl p-6 shadow-xl space-y-6">
+                
+                <!-- 1. Image Upload Dropzone -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">
+                        <i class="fa-solid fa-image text-brand-purple mr-1.5"></i> 1. Unggah Gambar Source
+                    </label>
+                    <div id="dropZone" class="relative group border-2 border-dashed border-gray-700 hover:border-brand-purple rounded-xl p-4 text-center cursor-pointer transition-all duration-300 bg-dark-900/40 hover:bg-dark-800/50 flex flex-col items-center justify-center min-h-[160px]">
+                        <input type="file" id="imageInput" accept="image/*" class="hidden">
+                        
+                        <!-- Default Upload UI -->
+                        <div id="uploadPlaceholder" class="space-y-2 py-4">
+                            <div class="w-12 h-12 mx-auto rounded-full bg-gray-800/80 group-hover:scale-110 flex items-center justify-center text-brand-purple transition-transform duration-300">
+                                <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                            </div>
+                            <p class="text-sm font-medium text-gray-300">Tarik & Lepas gambar di sini, atau <span class="text-brand-purple font-semibold hover:underline">Cari</span></p>
+                            <p class="text-xs text-gray-500">Format yang didukung: JPG, PNG, WEBP (Maks 10MB)</p>
+                        </div>
+
+                        <!-- Image Preview UI -->
+                        <div id="uploadPreview" class="hidden relative w-full h-44 rounded-lg overflow-hidden group">
+                            <img id="previewImg" src="" alt="Pratinjau Unggahan" class="w-full h-full object-cover">
+                            <div class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center space-x-2">
+                                <button type="button" id="changeImgBtn" class="px-3 py-1.5 bg-gray-900/80 hover:bg-gray-900 text-white text-xs rounded-lg border border-white/20 backdrop-blur-sm transition">
+                                    <i class="fa-solid fa-arrows-rotate mr-1"></i> Ganti
+                                </button>
+                                <button type="button" id="removeImgBtn" class="px-3 py-1.5 bg-red-600/80 hover:bg-red-600 text-white text-xs rounded-lg border border-white/20 backdrop-blur-sm transition">
+                                    <i class="fa-solid fa-trash mr-1"></i> Hapus
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Motion Prompt Input -->
+                <div>
+                    <label for="promptInput" class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">
+                        <i class="fa-solid fa-wand-magic-sparkles text-brand-pink mr-1.5"></i> 2. Motion Prompt (Deskripsi Gerakan)
+                    </label>
+                    <textarea id="promptInput" rows="3" class="w-full bg-dark-900/60 border border-gray-700 rounded-xl p-3 text-sm text-gray-200 placeholder-gray-500 focus:outline-none focus:border-brand-purple focus:ring-1 focus:ring-brand-purple transition" placeholder="Deskripsikan arah atau animasi kamera (contoh: 'Kamera zoom-in perlahan ke objek utama, efek ombak bergerak lembut, pencahayaan alami')..."></textarea>
+                    
+                    <!-- Prompt Suggestions -->
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                        <span class="text-[11px] text-gray-400 self-center mr-1">Rekomendasi:</span>
+                        <button type="button" class="prompt-chip text-[11px] bg-dark-800 hover:bg-brand-purple/20 text-gray-300 hover:text-brand-purple px-2 py-0.5 rounded-md border border-gray-700 transition">Slow Zoom-in</button>
+                        <button type="button" class="prompt-chip text-[11px] bg-dark-800 hover:bg-brand-purple/20 text-gray-300 hover:text-brand-purple px-2 py-0.5 rounded-md border border-gray-700 transition">Pan Right to Left</button>
+                        <button type="button" class="prompt-chip text-[11px] bg-dark-800 hover:bg-brand-purple/20 text-gray-300 hover:text-brand-purple px-2 py-0.5 rounded-md border border-gray-700 transition">Wave Effect</button>
+                    </div>
+                </div>
+
+                <!-- 3. Aspect Ratio Selector -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">
+                        <i class="fa-solid fa-crop text-brand-cyan mr-1.5"></i> 3. Aspek Rasio Video
+                    </label>
+                    <div class="grid grid-cols-4 gap-2" id="ratioSelector">
+                        <button type="button" data-ratio="16:9" data-w="1280" data-h="720" class="ratio-btn active bg-brand-purple/20 border-brand-purple text-white border p-2.5 rounded-xl text-center flex flex-col items-center justify-center transition">
+                            <i class="fa-solid fa-tv text-sm mb-1"></i>
+                            <span class="text-xs font-medium">16:9</span>
+                            <span class="text-[9px] text-gray-400">Landscape</span>
+                        </button>
+                        <button type="button" data-ratio="9:16" data-w="720" data-h="1280" class="ratio-btn bg-dark-900/60 border-gray-700 text-gray-400 hover:border-gray-500 border p-2.5 rounded-xl text-center flex flex-col items-center justify-center transition">
+                            <i class="fa-solid fa-mobile-screen text-sm mb-1"></i>
+                            <span class="text-xs font-medium">9:16</span>
+                            <span class="text-[9px] text-gray-400">Portrait</span>
+                        </button>
+                        <button type="button" data-ratio="1:1" data-w="800" data-h="800" class="ratio-btn bg-dark-900/60 border-gray-700 text-gray-400 hover:border-gray-500 border p-2.5 rounded-xl text-center flex flex-col items-center justify-center transition">
+                            <i class="fa-solid fa-square text-sm mb-1"></i>
+                            <span class="text-xs font-medium">1:1</span>
+                            <span class="text-[9px] text-gray-400">Square</span>
+                        </button>
+                        <button type="button" data-ratio="4:3" data-w="960" data-h="720" class="ratio-btn bg-dark-900/60 border-gray-700 text-gray-400 hover:border-gray-500 border p-2.5 rounded-xl text-center flex flex-col items-center justify-center transition">
+                            <i class="fa-solid fa-film text-sm mb-1"></i>
+                            <span class="text-xs font-medium">4:3</span>
+                            <span class="text-[9px] text-gray-400">Standard</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4. Advanced Settings (Duration & Speed) -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">
+                            <i class="fa-solid fa-gauge-high text-yellow-400 mr-1.5"></i> Kecepatan Motion
+                        </label>
+                        <select id="speedSelect" class="w-full bg-dark-900/60 border border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-brand-purple">
+                            <option value="1">Lambat (Smooth Cinematic)</option>
+                            <option value="2" selected>Sedang (Standar)</option>
+                            <option value="3">Cepat (Dinamik)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-300 uppercase tracking-wider mb-2">
+                            <i class="fa-regular fa-clock text-emerald-400 mr-1.5"></i> Durasi Video
+                        </label>
+                        <select id="durationSelect" class="w-full bg-dark-900/60 border border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-brand-purple">
+                            <option value="3">3 Detik</option>
+                            <option value="5" selected>5 Detik</option>
+                            <option value="8">8 Detik</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 5. Generate Button -->
+                <button type="button" id="generateBtn" disabled class="w-full py-3.5 px-6 rounded-xl font-semibold text-white bg-gradient-to-r from-brand-purple via-brand-pink to-brand-cyan hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg transition duration-300 flex items-center justify-center space-x-2 glow-effect">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>Generate Video Sekarang</span>
+                </button>
+
+            </div>
+        </section>
+
+        <!-- Preview & Output Column (Right) -->
+        <section class="lg:col-span-7 flex flex-col space-y-6">
+            <div class="glass-panel rounded-2xl p-6 shadow-xl flex-1 flex flex-col justify-between">
+                
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wider">
+                            <i class="fa-solid fa-display text-brand-purple mr-1.5"></i> Studio Preview & Render Output
+                        </h2>
+                        <span id="videoBadge" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-brand-purple/20 text-brand-purple border border-brand-purple/30">
+                            Ready Video
+                        </span>
+                    </div>
+
+                    <!-- Video / Placeholder Display Area -->
+                    <div class="relative w-full rounded-xl bg-dark-900/80 border border-gray-800 overflow-hidden min-h-[360px] flex items-center justify-center shadow-inner">
+                        
+                        <!-- Initial Placeholder -->
+                        <div id="previewPlaceholder" class="text-center p-8 space-y-3">
+                            <div class="w-16 h-16 mx-auto rounded-2xl bg-gray-800/50 flex items-center justify-center text-gray-600">
+                                <i class="fa-solid fa-film text-3xl"></i>
+                            </div>
+                            <h3 class="text-sm font-medium text-gray-400">Belum ada video yang di-render</h3>
+                            <p class="text-xs text-gray-600 max-w-xs mx-auto">Unggah gambar di panel sebelah kiri lalu klik tombol Generate Video untuk memulai pembuatan.</p>
+                        </div>
+
+                        <!-- Progress Bar Overlay (While Rendering) -->
+                        <div id="renderingOverlay" class="hidden absolute inset-0 bg-dark-900/90 backdrop-blur-md flex flex-col items-center justify-center p-6 space-y-4 z-20">
+                            <div class="relative w-16 h-16 flex items-center justify-center">
+                                <i class="fa-solid fa-gear text-4xl text-brand-purple animate-spin"></i>
+                            </div>
+                            <div class="text-center space-y-1">
+                                <h4 class="text-sm font-semibold text-white">Merender Video Animasi...</h4>
+                                <p id="renderStatusText" class="text-xs text-gray-400">Memproses frame canvas & menyusun efek motion...</p>
+                            </div>
+                            <!-- Progress Line -->
+                            <div class="w-full max-w-md bg-gray-800 rounded-full h-2.5 overflow-hidden">
+                                <div id="progressBar" class="bg-gradient-to-r from-brand-purple via-brand-pink to-brand-cyan h-2.5 rounded-full w-0 transition-all duration-200"></div>
+                            </div>
+                            <span id="progressPercent" class="text-xs font-bold text-gray-300">0%</span>
+                        </div>
+
+                        <!-- Video Player Output -->
+                        <video id="outputVideo" controls loop playsinline class="hidden w-full h-full object-contain max-h-[500px]"></video>
+
+                        <!-- Hidden Processing Canvas -->
+                        <canvas id="motionCanvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Video Controls & Download Action Bar -->
+                <div id="downloadContainer" class="hidden mt-6 pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center space-x-3 text-xs text-gray-400">
+                        <span class="flex items-center"><i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i> Render Berhasil</span>
+                        <span id="resMeta" class="bg-dark-800 px-2 py-1 rounded text-gray-300 font-mono">1280x720</span>
+                    </div>
+
+                    <div class="flex items-center space-x-3 w-full sm:w-auto">
+                        <a id="downloadBtn" download="animated_motion.webm" href="#" class="w-full sm:w-auto py-2.5 px-5 rounded-xl font-semibold text-xs text-white bg-emerald-600 hover:bg-emerald-500 shadow-md transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Download Video (.webm)</span>
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Notification Toast Container -->
+    <div id="toast" class="fixed bottom-5 right-5 transform translate-y-20 opacity-0 transition-all duration-300 z-50 px-4 py-3 rounded-xl bg-gray-900 border border-brand-purple text-white text-xs flex items-center space-x-2 shadow-2xl">
+        <i id="toastIcon" class="fa-solid fa-circle-info text-brand-purple"></i>
+        <span id="toastMsg">Pesan Notifikasi</span>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // DOM Elements
+        const dropZone = document.getElementById('dropZone');
+        const imageInput = document.getElementById('imageInput');
+        const uploadPlaceholder = document.getElementById('uploadPlaceholder');
+        const uploadPreview = document.getElementById('uploadPreview');
+        const previewImg = document.getElementById('previewImg');
+        const changeImgBtn = document.getElementById('changeImgBtn');
+        const removeImgBtn = document.getElementById('removeImgBtn');
+        
+        const promptInput = document.getElementById('promptInput');
+        const promptChips = document.querySelectorAll('.prompt-chip');
+        const ratioBtns = document.querySelectorAll('.ratio-btn');
+        const speedSelect = document.getElementById('speedSelect');
+        const durationSelect = document.getElementById('durationSelect');
+        const generateBtn = document.getElementById('generateBtn');
+
+        const previewPlaceholder = document.getElementById('previewPlaceholder');
+        const renderingOverlay = document.getElementById('renderingOverlay');
+        const progressBar = document.getElementById('progressBar');
+        const progressPercent = document.getElementById('progressPercent');
+        const renderStatusText = document.getElementById('renderStatusText');
+        const outputVideo = document.getElementById('outputVideo');
+        const motionCanvas = document.getElementById('motionCanvas');
+        const downloadContainer = document.getElementById('downloadContainer');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const resMeta = document.getElementById('resMeta');
+        const videoBadge = document.getElementById('videoBadge');
+
+        // App State
+        let uploadedImage = null;
+        let selectedWidth = 1280;
+        let selectedHeight = 720;
+        let selectedRatio = "16:9";
+
+        // --- File Upload & Drag-and-Drop Handlers ---
+        dropZone.addEventListener('click', (e) => {
+            if (e.target !== changeImgBtn && e.target !== removeImgBtn) {
+                imageInput.click();
+            }
+        });
+
+        imageInput.addEventListener('change', (e) => {
+            handleFileSelect(e.target.files[0]);
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('border-brand-purple', 'bg-dark-800/80');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('border-brand-purple', 'bg-dark-800/80');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-brand-purple', 'bg-dark-800/80');
+            if (e.dataTransfer.files.length > 0) {
+                handleFileSelect(e.dataTransfer.files[0]);
+            }
+        });
+
+        changeImgBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            imageInput.click();
+        });
+
+        removeImgBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            resetImageState();
+        });
+
+        function handleFileSelect(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showToast('Harap unggah berkas gambar yang valid (JPG, PNG, WEBP).', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    uploadedImage = img;
+                    previewImg.src = event.target.result;
+                    uploadPlaceholder.classList.add('hidden');
+                    uploadPreview.classList.remove('hidden');
+                    generateBtn.disabled = false;
+                    showToast('Gambar berhasil diunggah!');
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetImageState() {
+            uploadedImage = null;
+            imageInput.value = '';
+            previewImg.src = '';
+            uploadPlaceholder.classList.remove('hidden');
+            uploadPreview.classList.add('hidden');
+            generateBtn.disabled = true;
+        }
+
+        // --- Prompt Chips Handlers ---
+        promptChips.forEach(chip => {
+            chip.addEventListener('click', () => {
+                promptInput.value = chip.innerText;
+            });
+        });
+
+        // --- Aspect Ratio Selector ---
+        ratioBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                ratioBtns.forEach(b => {
+                    b.classList.remove('active', 'bg-brand-purple/20', 'border-brand-purple', 'text-white');
+                    b.classList.add('bg-dark-900/60', 'border-gray-700', 'text-gray-400');
+                });
+                btn.classList.add('active', 'bg-brand-purple/20', 'border-brand-purple', 'text-white');
+                btn.classList.remove('bg-dark-900/60', 'border-gray-700', 'text-gray-400');
+
+                selectedRatio = btn.getAttribute('data-ratio');
+                selectedWidth = parseInt(btn.getAttribute('data-w'));
+                selectedHeight = parseInt(btn.getAttribute('data-h'));
+            });
+        });
+
+        // --- Notification Toast Function ---
+        function showToast(msg, type = 'info') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMsg.innerText = msg;
+            if (type === 'error') {
+                toastIcon.className = 'fa-solid fa-circle-exclamation text-red-500';
+            } else {
+                toastIcon.className = 'fa-solid fa-circle-check text-brand-purple';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3500);
+        }
+
+        // --- Canvas Video Rendering Engine ---
+        generateBtn.addEventListener('click', async () => {
+            if (!uploadedImage) {
+                showToast('Silakan unggah gambar terlebih dahulu!', 'error');
+                return;
+            }
+
+            // Disable Controls
+            generateBtn.disabled = true;
+            previewPlaceholder.classList.add('hidden');
+            outputVideo.classList.add('hidden');
+            downloadContainer.classList.add('hidden');
+            videoBadge.classList.add('hidden');
+            renderingOverlay.classList.remove('hidden');
+
+            const durationSec = parseInt(durationSelect.value);
+            const speedFactor = parseFloat(speedSelect.value);
+            const promptText = promptInput.value.toLowerCase();
+
+            // Set canvas target dimensions based on selected Aspect Ratio
+            motionCanvas.width = selectedWidth;
+            motionCanvas.height = selectedHeight;
+            const ctx = motionCanvas.getContext('2d');
+
+            // Setup MediaRecorder
+            const stream = motionCanvas.captureStream(30); // 30 FPS
+            let mediaRecorder;
+            let recordedChunks = [];
+
+            try {
+                // Prefer WebM vp9/vp8 or standard mimeType
+                let options = { mimeType: 'video/webm;codecs=vp9' };
+                if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                    options = { mimeType: 'video/webm' };
+                }
+                mediaRecorder = new MediaRecorder(stream, options);
+            } catch (err) {
+                mediaRecorder = new MediaRecorder(stream);
+            }
+
+            mediaRecorder.ondataavailable = (event) => {
+                if (event.data.size > 0) {
+                    recordedChunks.push(event.data);
+                }
+            };
+
+            // Start Recording
+            recordedChunks = [];
+            mediaRecorder.start();
+
+            const totalFrames = durationSec * 30; // Total 30fps frames
+            let frameCount = 0;
+
+            // Determine motion type from prompt
+            let isPanLeft = promptText.includes('pan left') || promptText.includes('kiri');
+            let isPanRight = promptText.includes('pan right') || promptText.includes('kanan');
+            let isWave = promptText.includes('wave') || promptText.includes('ombak') || promptText.includes('air');
+
+            // Animation Loop Function
+            function renderFrame() {
+                if (frameCount >= totalFrames) {
+                    // Complete Recording
+                    mediaRecorder.stop();
+                    return;
+                }
+
+                const progress = frameCount / totalFrames; // 0.0 to 1.0
+
+                // Clear Canvas
+                ctx.clearRect(0, 0, motionCanvas.width, motionCanvas.height);
+
+                // Calculate image scale to cover target canvas fully
+                const imgRatio = uploadedImage.width / uploadedImage.height;
+                const canvasRatio = motionCanvas.width / motionCanvas.height;
+                let drawW, drawH;
+
+                if (imgRatio > canvasRatio) {
+                    drawH = motionCanvas.height;
+                    drawW = motionCanvas.height * imgRatio;
+                } else {
+                    drawW = motionCanvas.width;
+                    drawH = motionCanvas.width / imgRatio;
+                }
+
+                // Base coordinates centered
+                let baseDx = (motionCanvas.width - drawW) / 2;
+                let baseDy = (motionCanvas.height - drawH) / 2;
+
+                // Motion Calculations based on speedFactor & progress
+                let scale = 1.0 + (progress * 0.12 * speedFactor); // Default subtle zoom-in
+                let offsetX = 0;
+                let offsetY = 0;
+
+                if (isPanLeft) {
+                    offsetX = -progress * (drawW * 0.08) * speedFactor;
+                } else if (isPanRight) {
+                    offsetX = progress * (drawW * 0.08) * speedFactor;
+                }
+
+                if (isWave) {
+                    offsetY = Math.sin(progress * Math.PI * 4 * speedFactor) * 6;
+                }
+
+                // Render image with transformations
+                ctx.save();
+                ctx.translate(motionCanvas.width / 2 + offsetX, motionCanvas.height / 2 + offsetY);
+                ctx.scale(scale, scale);
+                ctx.drawImage(uploadedImage, -drawW / 2 + baseDx, -drawH / 2 + baseDy, drawW, drawH);
+                ctx.restore();
+
+                // Apply dynamic lighting/vignette overlay
+                const gradient = ctx.createRadialGradient(
+                    motionCanvas.width / 2, motionCanvas.height / 2, motionCanvas.width * 0.3,
+                    motionCanvas.width / 2, motionCanvas.height / 2, motionCanvas.width * 0.7
+                );
+                gradient.addColorStop(0, 'rgba(0,0,0,0)');
+                gradient.addColorStop(1, 'rgba(0,0,0,0.25)');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, motionCanvas.width, motionCanvas.height);
+
+                // Update UI Progress
+                frameCount++;
+                const percentInt = Math.floor((frameCount / totalFrames) * 100);
+                progressBar.style.width = percentInt + '%';
+                progressPercent.innerText = percentInt + '%';
+
+                if (percentInt < 40) {
+                    renderStatusText.innerText = 'Mengaplikasikan filter motion & depth...';
+                } else if (percentInt < 80) {
+                    renderStatusText.innerText = 'Menyusun frame video 30 FPS...';
+                } else {
+                    renderStatusText.innerText = 'Finalisasi encoding berkas video...';
+                }
+
+                requestAnimationFrame(renderFrame);
+            }
+
+            // Start loop
+            renderFrame();
+
+            // When recorder stops, create downloadable Blob & URL
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                const videoUrl = URL.createObjectURL(blob);
+
+                outputVideo.src = videoUrl;
+                downloadBtn.href = videoUrl;
+                resMeta.innerText = `${selectedWidth}x${selectedHeight} | ${selectedRatio}`;
+
+                // Hide overlay & show video
+                renderingOverlay.classList.add('hidden');
+                outputVideo.classList.remove('hidden');
+                downloadContainer.classList.remove('hidden');
+                videoBadge.classList.remove('hidden');
+                generateBtn.disabled = false;
+
+                outputVideo.play();
+                showToast('Video berhasil di-generate!');
+            };
+        });
+    </script>
+</body>
+</html>
