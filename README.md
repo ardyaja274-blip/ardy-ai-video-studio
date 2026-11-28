@@ -1,45 +1,67 @@
-# ARDY AI VIDEO STUDIO
+# Ruang Kerja AI PRO
 
-Aplikasi web image-to-video dengan backend Node.js dan fal.ai.
+Aplikasi web responsif berbahasa Indonesia dengan fitur:
+- Beranda dashboard
+- Catatan (localStorage)
+- Daftar tugas (localStorage)
+- Pencatatan keuangan sederhana (localStorage)
+- Kalkulator
+- AI Image: teks menjadi gambar menggunakan `fal-ai/z-image/turbo`
+- AI Video: gambar menjadi video menggunakan `minimax/h3-max-turbo/image-to-video`
+- PWA: dapat dipasang ke layar utama; aset statis dapat di-cache untuk offline
 
-## Fitur
-- Upload JPG, PNG, atau WebP maksimal 15 MB.
-- Ambil foto melalui kamera HP (perangkat/browser yang mendukung `capture`).
-- Preview foto, pilihan crop isi penuh atau tanpa potong.
-- Delapan rasio: 9:16, 16:9, 1:1, 4:5, 3:4, 4:3, 21:9, 2.35:1.
-- Prompt gerakan dengan preset.
-- Durasi 5, 6, 8, 10, 12, atau 15 detik.
-- Resolusi 480P, 768P, atau 1080P.
-- Status pekerjaan, preview video, dan unduhan melalui server.
-- API key disimpan di server, bukan di browser.
-- Validasi gambar, batas ukuran upload, dan rate limit sederhana.
+## Penting tentang biaya
+Fitur AI sungguhan memanggil API fal.ai dan **tidak gratis tanpa batas**. Akun fal.ai perlu dibuat dan diisi kredit. Harga berubah dan bergantung model/parameter. Halaman harga saat penulisan:
+- Harga API fal: https://fal.ai/pricing
+- Z-Image Turbo: https://fal.ai/models/fal-ai/z-image/turbo/api
+- H3 Max Turbo Image-to-Video: https://fal.ai/models/minimax/h3-max-turbo/image-to-video/api
 
-## Menjalankan
-1. Gunakan Node.js 20 atau lebih baru.
-2. Ekstrak ZIP.
-3. Jalankan `npm install`.
+Harga yang ditampilkan fal pada halaman pricing saat penyusunan proyek mencantumkan Z Image Turbo sekitar US$0.005 per megapiksel dan H3 Max Turbo Image-to-Video sekitar US$0.025 per detik. Ini hanya perkiraan berdasarkan harga yang terlihat saat ini; cek dashboard/model sebelum menggunakan karena tarif dapat berubah dan kurs/pajak dapat berlaku. Durasi 5 detik pada tarif tersebut kira-kira US$0.125 untuk video, belum termasuk biaya lain jika ada.
+
+## Menjalankan lokal di komputer
+
+Persyaratan: Node.js 20 atau lebih baru (disarankan), npm, dan koneksi internet untuk API AI.
+
+1. Ekstrak ZIP.
+2. Buka folder `ruang-kerja-ai-pro` di terminal.
+3. Install dependensi:
+   ```bash
+   npm install
+   ```
 4. Salin `.env.example` menjadi `.env`.
-5. Isi `FAL_KEY` dengan API key dari akun fal.ai.
-6. Jalankan `npm start`.
+5. Buat akun di https://fal.ai, buka dashboard API Keys, buat key, lalu isi:
+   ```env
+   FAL_KEY=key_rahasia_milikmu
+   PORT=3000
+   ```
+6. Jalankan:
+   ```bash
+   npm start
+   ```
 7. Buka `http://localhost:3000`.
 
-## Deploy
-Deploy folder proyek ke hosting Node.js yang mendukung Node.js 20+ dan HTTPS.
-- Install/build command: `npm install`
-- Start command: `npm start`
-- Environment variable wajib: `FAL_KEY`
-- Batas body upload hosting/proxy harus minimal 15 MB.
+Jangan pernah menaruh `FAL_KEY` di `app.js`, `index.html`, GitHub, atau variabel frontend. File `.env` sudah masuk `.gitignore`.
 
-Jangan pernah menaruh `FAL_KEY` di `public/`, HTML, atau JavaScript browser.
+## Menjalankan dari HP Android
 
-## Rasio
-Endpoint `minimax/h3-max/image-to-video` mengikuti rasio gambar input. Aplikasi menyiapkan foto ke dimensi rasio yang dipilih sebelum mengirimnya ke fal.ai. Mode "Isi penuh" dapat memangkas tepi gambar; mode "Tanpa potong" mempertahankan seluruh gambar dengan ruang latar.
+Untuk uji coba lokal, jalankan server di komputer dan akses IP lokal komputer dari HP pada jaringan Wi-Fi yang sama (misalnya `http://192.168.1.10:3000`). Untuk pemakaian dari mana saja, deploy backend Node.js ke hosting yang mendukung Node (misalnya Render, Railway, atau VPS), lalu:
+- set environment variable `FAL_KEY` pada dashboard hosting;
+- deploy seluruh proyek;
+- pastikan domain menggunakan HTTPS;
+- buka domain tersebut dari Chrome Android;
+- pilih menu Chrome ⋮ → Tambahkan ke layar utama / Install app.
 
-## Biaya
-Generate video menggunakan kredit/billing fal.ai dan bukan layanan gratis tanpa batas. Periksa harga model dan saldo akun sebelum membuat video. Harga dapat berubah.
+GitHub Pages saja **tidak dapat menjalankan backend Node.js** dan tidak cocok untuk menyimpan rahasia API key. Gunakan GitHub sebagai repositori kode, lalu hubungkan ke hosting Node.js.
 
-## Batasan
-- Tombol kamera menggunakan pemilih file kamera browser Android; perilakunya dapat berbeda antarperangkat.
-- Durasi dan resolusi yang dipilih harus tetap didukung endpoint fal.ai.
-- Progress adalah status antrean/proses, bukan persentase komputasi yang presisi.
-- Rate limit dalam memori cocok untuk perlindungan dasar pada satu instance; untuk aplikasi publik gunakan rate limit terdistribusi, autentikasi, dan batas penggunaan per akun.
+## Endpoint backend
+- `GET /api/health` — status server
+- `POST /api/ai/image` — JSON `{ "prompt": "...", "style": "Anime", "size": "square" }`
+- `POST /api/ai/video` — multipart form dengan field `image`, `prompt`, `duration`
+
+## Catatan operasional
+- Upload gambar maksimal 10 MB; JPG, PNG, WebP.
+- Endpoint AI diberi batas 5 permintaan per menit per IP sebagai perlindungan dasar. Untuk publikasi umum, tambahkan autentikasi pengguna, pembatasan kuota per akun, proteksi biaya, dan monitoring.
+- Hasil media dikembalikan melalui URL penyimpanan fal. Simpan/unduh hasil penting ke perangkat. URL penyedia dapat memiliki kebijakan retensi sendiri.
+- Catatan, tugas, dan transaksi tersimpan lokal pada browser perangkat tersebut; belum ada sinkronisasi cloud.
+- `subscribe()` menunggu proses generasi selesai. Untuk aplikasi skala besar, pindahkan ke pola queue + polling/webhook agar request panjang tidak menahan koneksi HTTP.
+- Model dapat berubah, dibatasi, atau dihentikan oleh penyedia. Cek dokumentasi model jika skema API berubah.
